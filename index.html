@@ -1540,11 +1540,43 @@ function fit(){const d=$('#deck'),cs=getComputedStyle(d);const w=d.clientWidth-p
 
 /* ---- en vivo: el expositor transmite diapositiva y paso; los celulares siguen ---- */
 const ART_URL='https://maestrosuprem0.github.io/PFAS/';
+const NTFY_TOPIC='pfas-sfs-60667c3611dc020b';
 function loadQR(){return new Promise((res,rej)=>{if(window.QRCode)return res();const sc=document.createElement('script');sc.src='https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js';sc.onload=()=>res();sc.onerror=rej;document.head.appendChild(sc)})}
-function showQR(){lb(`<div class="qrw"><div class="qrbox" id="qrbox"></div><div class="qrtxt"><span class="figno">Seguir en el celular</span><p>Escanee el código para abrir la presentación. Con el botón <b>En vivo</b> activo, cada celular pasa de diapositiva junto con el expositor.</p><p><code id="qrurl"></code></p><p class="tiny">Hace falta iniciar sesión en Claude para el modo en vivo; sin sesión, la presentación se ve igual pero se navega a mano.</p></div></div>`);
+function showQR(){lb(`<div class="qrw"><div class="qrbox" id="qrbox"></div><div class="qrtxt"><span class="figno">Seguir en el celular</span><p>Escanee el código para abrir la presentación. Con el botón <b>En vivo</b> activo, cada celular pasa de diapositiva junto con el expositor.</p><p><code id="qrurl"></code></p><p class="tiny">${NTFY_TOPIC?'No hace falta cuenta: la página sigue al expositor sola. Si avanza por su cuenta, toque «Volver al expositor».':'Hace falta iniciar sesión en Claude para el modo en vivo; sin sesión, la presentación se ve igual pero se navega a mano.'}</p></div></div>`);
   $('#qrurl').textContent=ART_URL;
   loadQR().then(()=>{new QRCode($('#qrbox'),{text:ART_URL,width:340,height:340,colorDark:'#2a1d14',colorLight:'#ffffff',correctLevel:QRCode.CorrectLevel.M})}).catch(()=>{$('#qrbox').textContent='No se pudo cargar el generador de QR; comparta el enlace de la derecha.'})}
+
+/* ---- en vivo sin cuentas (versión GitHub): canal público de ntfy.sh ----
+   Expositor: abrir la página con ?expositor al final. Público: la dirección normal. */
+function liveNtfy(b){const base='https://ntfy.sh/'+NTFY_TOPIC;b.hidden=false;
+  const presenter=new URLSearchParams(location.search).has('expositor');
+  if(presenter){let on=false,timer=null,busy=false,again=false;
+    const label=(err)=>{b.textContent=err?'⚠ Reintentando…':on?'● Transmitiendo':'Transmitir';b.classList.toggle('rec',on&&!err);b.title=on?'Los celulares siguen su diapositiva. Clic para detener.':'Clic para que los celulares sigan su diapositiva'};
+    const send=async()=>{if(busy){again=true;return}busy=true;
+      do{again=false;const s=slides[cur];let ok=false;
+        try{const r=await fetch(base,{method:'POST',body:JSON.stringify({live:on,slide:cur,step:s._step||0})});ok=r.ok;
+          if(r.status===429){label(true);await new Promise(z=>setTimeout(z,5000));again=true}}catch(e){label(true);await new Promise(z=>setTimeout(z,3000));again=true}
+        if(ok)label()}while(again);busy=false};
+    const soon=()=>{clearTimeout(timer);timer=setTimeout(send,350)};
+    onNav=()=>{if(on)soon()};label();
+    b.addEventListener('click',()=>{on=!on;label();clearTimeout(timer);send()});
+    return}
+  let follow=true,last=null,applying=false;
+  const label=()=>{const lv=last&&last.live;b.disabled=!lv;b.classList.toggle('rec',!!(lv&&follow));
+    b.textContent=!lv?'En vivo: en espera':follow?'● Siguiendo al expositor':'Volver al expositor'};
+  const apply=d=>{if(!d||!d.live)return;const i=Number(d.slide),st=Number(d.step);if(!Number.isInteger(i)||i<0||i>=slides.length)return;
+    applying=true;try{if(i!==cur)go(i);const s=slides[cur];if(s._max&&Number.isInteger(st)&&st>=0&&st<=s._max&&st!==s._step)setStep(s,st)}finally{applying=false}};
+  onNav=()=>{if(applying||!follow||!last||!last.live)return;if(last.slide!==cur||(slides[cur]._step||0)!==last.step){follow=false;label()}};
+  b.addEventListener('click',()=>{follow=true;apply(last);label()});label();
+  if(!window.EventSource){b.textContent='En vivo: no disponible';return}
+  const es=new EventSource(base+'/sse?since=latest');
+  es.onmessage=ev=>{let m;try{m=JSON.parse(ev.data)}catch(e){return}if(!m||m.event!=='message')return;
+    let d;try{d=JSON.parse(m.message)}catch(e){return}if(!d||typeof d!=='object')return;
+    last={live:!!d.live,slide:Number(d.slide),step:Number(d.step)};if(follow)apply(last);label()};
+  es.onerror=()=>{if(!last)b.textContent='En vivo: conectando…'};
+}
 async function live(){const b=$('#bLive');$('#bQR').addEventListener('click',showQR);
+  if(NTFY_TOPIC)return liveNtfy(b);
   if(!window.claude||typeof claude.use!=='function')return;
   b.hidden=false;b.disabled=true;b.textContent='En vivo…';
   let db=null,user=null;try{[db,user]=await Promise.all([claude.use('db'),claude.use('user')])}catch(e){}
