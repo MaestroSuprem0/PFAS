@@ -257,6 +257,10 @@ button.bx{cursor:pointer}
 .quiz button .v{font-family:var(--sc);font-size:calc(16px*var(--k,1));letter-spacing:.1em;color:var(--ink-soft)}
 .quiz button.yes{border-color:var(--own)} .quiz button.yes .v{color:var(--own)}
 .quiz button.no{border-color:var(--warn)} .quiz button.no .v{color:var(--warn)}
+.quiz button .why{display:none!important}
+.quiz button.sel{box-shadow:0 0 0 3px var(--gold)}
+.quizwhy{font-size:calc(19px*var(--k,1));line-height:1.35;min-height:2.7em;margin:10px 0 0;padding:6px 12px;border-left:3px solid var(--own);color:var(--ink)}
+.quizwhy.no{border-left-color:var(--warn)}
 .quiz button .why{font-size:calc(16px*var(--k,1));line-height:1.35;color:var(--ink-soft);display:none}
 .quiz button.yes .why,.quiz button.no .why{display:block}
 .pin{position:absolute;width:20px;height:20px;border-radius:50% 50% 50% 0;background:var(--warn);transform:rotate(-45deg);box-shadow:0 3px 6px rgba(0,0,0,.3)}
@@ -398,6 +402,7 @@ button.bx{cursor:pointer}
       <p class="lede src in" style="--d:.3;font-size:calc(23px*var(--k,1))">Hay más de 200 categorías de uso y más de 1400 PFAS individuales <cite>(Glüge et al., 2020)</cite>.</p>
       <p class="small in" style="--d:.4">Toque cada molécula para saber si cumple la definición:</p>
       <div class="quiz in" style="--d:.5" id="quiz"></div>
+      <p class="quizwhy in" style="--d:.6" id="quizwhy" aria-live="polite"></p>
     </div>
     <div class="grow col" style="min-height:0">
       <figure class="fig in" data-fig="1" style="--d:.3;flex:1;min-height:0"></figure>
@@ -1271,7 +1276,11 @@ const QUIZ=[
   {n:'Difluorometano',f:'CH₂F₂',y:0,w:'Su carbono conserva hidrógenos: no está totalmente fluorado.'},
   {n:'Poli(fluoruro de vinilo)',f:'(–CH₂–CHF–)ₙ',y:0,w:'Cada carbono tiene hidrógeno: no cumple la definición.'}];
 function buildQuiz(){const q=$('#quiz');if(!q)return;q.innerHTML=QUIZ.map((d,i)=>`<button data-q="${i}"><span class="v">¿PFAS?</span><b style="font-weight:600">${d.n}</b><span class="tiny">${d.f}</span><span class="why">${d.w}</span></button>`).join('');
-  q.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=QUIZ[b.dataset.q];b.classList.add(d.y?'yes':'no');$('.v',b).textContent=d.y?'Sí es PFAS':'No es PFAS'})}
+  q.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=QUIZ[b.dataset.q];
+    b.classList.add(d.y?'yes':'no');$('.v',b).textContent=d.y?'Sí es PFAS':'No es PFAS';
+    $$('button',q).forEach(x=>x.classList.toggle('sel',x===b));
+    /* la explicación va en una franja fija bajo las tarjetas: así las tarjetas no crecen ni se salen de la diapositiva */
+    const w=$('#quizwhy');if(w){w.innerHTML='';const s=document.createElement('b');s.textContent=d.n+': ';w.append(s,document.createTextNode(d.w));w.classList.toggle('no',!d.y)}})}
 
 /* ------------------------------------------------ atlas */
 function buildAtlas(){const s=$('#atlasSvg');if(!s)return;let o='';
